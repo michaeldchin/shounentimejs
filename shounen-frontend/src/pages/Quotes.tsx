@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchQuotes, Quote } from '../api';
-import { EmptyState, ErrorState, Loader } from '../components/Feedback';
 import { formatDate } from '../format';
 
 type Status = 'loading' | 'ready' | 'error';
@@ -13,7 +12,6 @@ export default function Quotes() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('');
 
   const load = async () => {
     setStatus('loading');
@@ -31,64 +29,39 @@ export default function Quotes() {
     void load();
   }, [server]);
 
-  const visible = useMemo(() => {
-    const term = filter.trim().toLowerCase();
-    if (!term) return quotes;
-    return quotes.filter((q) =>
-      [q.quote, q.author, q.guildId].some((value) => (value ?? '').toLowerCase().includes(term)),
-    );
-  }, [quotes, filter]);
+  if (status === 'loading') return <p className="status">Loading…</p>;
+  if (status === 'error') return <p className="status">Error: {error}</p>;
 
   return (
-    <section className="page">
-      <div className="page-head">
-        <h2>Quotes</h2>
-        <p className="page-sub">
-          {status === 'ready'
-            ? `${visible.length} of ${quotes.length} quote${quotes.length === 1 ? '' : 's'}${
-                server ? ` · server ${server}` : ''
-              }`
-            : 'Collected wisdom'}
-        </p>
-        <input
-          className="search"
-          type="search"
-          placeholder="Filter by quote, author, or server…"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          aria-label="Filter quotes"
-        />
-      </div>
-
-      {status === 'loading' && <Loader />}
-      {status === 'error' && <ErrorState message={error} onRetry={() => void load()} />}
-      {status === 'ready' && visible.length === 0 && (
-        <EmptyState
-          title={filter ? 'No quotes match that filter' : 'No quotes yet'}
-          body={
-            filter
-              ? 'Try a different search.'
-              : server
-                ? 'Add one in Discord with /addquote.'
-                : 'Add a global quote in Discord with /addquote global:true.'
-          }
-        />
-      )}
-      {status === 'ready' && visible.length > 0 && (
-        <div className="quote-grid">
-          {visible.map((quote) => (
-            <figure className="card quote-card" key={quote.id}>
-              <blockquote>“{quote.quote}”</blockquote>
-              <figcaption>
-                <span className="quote-author">— {quote.author || 'Unknown'}</span>
-                <span className="meta">
-                  #{quote.id} · {formatDate(quote.updatedAt)}
-                </span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
-    </section>
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th>id</th>
+          <th>quote</th>
+          <th>author</th>
+          <th>guildId</th>
+          <th>updatedAt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {quotes.length === 0 ? (
+          <tr>
+            <td colSpan={5} className="empty">
+              No quotes.
+            </td>
+          </tr>
+        ) : (
+          quotes.map((quote) => (
+            <tr key={quote.id}>
+              <td>{quote.id}</td>
+              <td>{quote.quote}</td>
+              <td>{quote.author || ''}</td>
+              <td>{quote.guildId ?? ''}</td>
+              <td>{formatDate(quote.updatedAt)}</td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
   );
 }
