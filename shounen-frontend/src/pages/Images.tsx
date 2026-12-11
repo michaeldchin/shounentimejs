@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchImages, imageSrc, Image } from '../api';
-import { EmptyState, ErrorState, Loader } from '../components/Feedback';
+import { formatDate } from '../format';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -12,7 +12,6 @@ export default function Images() {
   const [images, setImages] = useState<Image[]>([]);
   const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
-  const [filter, setFilter] = useState('');
 
   const load = async () => {
     setStatus('loading');
@@ -30,65 +29,48 @@ export default function Images() {
     void load();
   }, [server]);
 
-  const visible = useMemo(() => {
-    const term = filter.trim().toLowerCase();
-    if (!term) return images;
-    return images.filter((image) =>
-      [image.tag, image.guildId].some((value) => (value ?? '').toLowerCase().includes(term)),
-    );
-  }, [images, filter]);
+  if (status === 'loading') return <p className="status">Loading…</p>;
+  if (status === 'error') return <p className="status">Error: {error}</p>;
 
   return (
-    <section className="page">
-      <div className="page-head">
-        <h2>Images</h2>
-        <p className="page-sub">
-          {status === 'ready'
-            ? `${visible.length} of ${images.length} image${images.length === 1 ? '' : 's'}${
-                server ? ` · server ${server}` : ''
-              }`
-            : 'The visual archive'}
-        </p>
-        <input
-          className="search"
-          type="search"
-          placeholder="Filter by tag or server…"
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          aria-label="Filter images"
-        />
-      </div>
-
-      {status === 'loading' && <Loader />}
-      {status === 'error' && <ErrorState message={error} onRetry={() => void load()} />}
-      {status === 'ready' && visible.length === 0 && (
-        <EmptyState
-          title={filter ? 'No images match that filter' : 'No images yet'}
-          body={filter ? 'Try a different search.' : 'Add one in Discord with /addimage.'}
-        />
-      )}
-      {status === 'ready' && visible.length > 0 && (
-        <div className="image-grid">
-          {visible.map((image) => (
-            <figure className="card image-card" key={image.id}>
-              <a href={imageSrc(image)} target="_blank" rel="noreferrer">
-                <img
-                  className="image-thumb"
-                  src={imageSrc(image)}
-                  alt={image.tag || `Image #${image.id}`}
-                  loading="lazy"
-                />
-              </a>
-              <figcaption>
-                <span className="tag" title={image.tag ?? 'untagged'}>
-                  {image.tag || 'untagged'}
-                </span>
-                <span className="meta">#{image.id}</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
-    </section>
+    <table className="data-table">
+      <thead>
+        <tr>
+          <th>id</th>
+          <th>image</th>
+          <th>tag</th>
+          <th>guildId</th>
+          <th>updatedAt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {images.length === 0 ? (
+          <tr>
+            <td colSpan={5} className="empty">
+              No images.
+            </td>
+          </tr>
+        ) : (
+          images.map((image) => (
+            <tr key={image.id}>
+              <td>{image.id}</td>
+              <td>
+                <a href={imageSrc(image)} target="_blank" rel="noreferrer">
+                  <img
+                    className="thumbnail"
+                    src={imageSrc(image)}
+                    alt={image.tag || `Image #${image.id}`}
+                    loading="lazy"
+                  />
+                </a>
+              </td>
+              <td>{image.tag || ''}</td>
+              <td>{image.guildId ?? ''}</td>
+              <td>{formatDate(image.updatedAt)}</td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
   );
 }
